@@ -44,7 +44,6 @@ ORelay is a TCP socket bridge and relay suite. It provides a bidirectional TCP r
 
 ```bash
 ./ORelay
-./ORelay --help
 ```
 
 ---
