@@ -1,0 +1,14 @@
+#!/usr/bin/env xdg-open
+
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=ORelay
+GenericName=TCP Socket Bridge & Relay
+Comment=Bidirectional TCP bridge and relay suite with live hex inspector, session stats and multi-client mode
+Exec=/usr/bin/ORelay
+Icon=/usr/share/icons/Owl.png
+Terminal=false
+Categories=ONet;
+Keywords=ORelay;owlsec;tcp;relay;bridge;socket;proxy;
+StartupNotify=true

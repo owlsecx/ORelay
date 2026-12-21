@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orelay"
+version = "1.0"
+description = "TCP socket bridge and relay suite — bidirectional TCP relay, port forwarding, multi-client and single-shot modes, IPv4/IPv6, live hex/ASCII traffic inspection, session logging and protocol detection, with a dark GUI"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "GPL-3.0" }
+authors = [{ name = "khaled.s.haddad" }]
+keywords = ['tcp', 'relay', 'bridge', 'socket', 'proxy', 'owlsec']
+classifiers = [
+    "Environment :: X11 Applications",
+    "Intended Audience :: Information Technology",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://owlsec.org"
+
+[project.scripts]
+ORelay = "orelay.entry_point:main_guard"
+
+[tool.setuptools]
+packages = ["orelay"]

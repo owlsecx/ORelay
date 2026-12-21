@@ -1,20 +1,20 @@
-# 🦉 ORelay
+<h1 align="center">🦉 ORelay</h1>
+
+<p align="center"><b>TCP Socket Bridge & Relay Suite</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-ONetwork-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Source_by_2027-red?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-1.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-ONet-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python-3.8%2B-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **ORelay** — TCP Socket Bridge & Relay Suite
+<p align="center"><a href="https://owlsec.org"><b>owlsec.org</b></a></p>
 
 ---
 
 > ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
-
----
 
 ## 📌 Overview
 
@@ -35,54 +35,38 @@ ORelay is a TCP socket bridge and relay suite. It provides a bidirectional TCP r
 
 ## ⚙️ Requirements
 
-- **Linux**
-- **No Python installation needed** — runs as a standalone executable
+- **Linux** with a desktop session (GUI); `--version` and `--self-test` need no display
+- **Python 3.8+** with `tkinter` (on some distributions install the `python3-tk` package); no pip dependencies
 
----
+## 📥 Install
+
+```bash
+git clone https://github.com/owlsecx/ORelay.git
+cd ORelay
+pip install .          # installs the `ORelay` command
+# or run it without installing:
+python3 -m orelay
+```
 
 ## 🚀 Usage
 
 ```bash
-./ORelay
+ORelay                       # launch the GUI
+ORelay --self-test           # headless offline self-test
+ORelay --version
+
+# without installing:
+python3 -m orelay --help
 ```
 
----
+## 🗂️ Project layout
+
+A Python package (`orelay/`): `constants`, `deps`, `dialogs`, `engine`, `entry_point`, `gui`, `session`.
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
-
-🔗 [owlsec.org](https://owlsec.org)
-
----
+275+ original security and privacy tools — [owlsec.org](https://owlsec.org).
 
 ## ©️ License
 
-© 2026 Owlsec LLC. All rights reserved — source will be published by 1 January 2027.
-
-*Tools are distributed as pre-built executables until their source is published, by 1 January 2027 at the latest.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is a pre-built executable until its source is published. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, bundled CPython version, and every bundled library with its exact
-  version and license. Feed it to Grype, Trivy or Dependency-Track to audit
-  our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-**No telemetry, no analytics, no licence check-in.** This tool does not phone
-home. Verify that claim yourself:
-
-```bash
-sudo strace -f -e trace=network ./ORelay --help   # watch every network call
-firejail --net=none ./ORelay --help               # deny the network entirely
-```
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+© 2026 Khaled.s.Haddad / Owlsec LLC — [GNU GPL-3.0](LICENSE).
