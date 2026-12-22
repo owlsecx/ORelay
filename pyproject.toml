@@ -8,7 +8,7 @@ version = "1.0"
 description = "TCP socket bridge and relay suite — bidirectional TCP relay, port forwarding, multi-client and single-shot modes, IPv4/IPv6, live hex/ASCII traffic inspection, session logging and protocol detection, with a dark GUI"
 readme = "README.md"
 requires-python = ">=3.8"
-license = { text = "GPL-3.0" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "khaled.s.haddad" }]
 keywords = ['tcp', 'relay', 'bridge', 'socket', 'proxy', 'owlsec']
 classifiers = [
