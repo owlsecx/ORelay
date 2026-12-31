@@ -283,7 +283,6 @@ class HelpWindow(tk.Toplevel):
         ("Filter Regex",  "PCRE-style regex. Only matching packets reach the log."),
         ("Buf Size",      "Socket recv() buffer size in bytes (512 – 4 MB)."),
         ("Conn Timeout",  "Seconds to wait for remote TCP handshake to complete."),
-        ("Auto-Reconnect","(Planned) Auto-retry remote on connection drop."),
         ("Auto-Save",     "Automatically write a JSON export when a session closes."),
         ("Show filtered", "Display regex-filtered packets dimmed in Traffic Log."),
         ("Auto-scroll",   "Keep Traffic Log scrolled to the latest entry."),
@@ -295,7 +294,7 @@ class HelpWindow(tk.Toplevel):
             txt.insert("end", desc + "\n", "val")
         txt.insert("end", "\n  PROTOCOL DETECTION\n", "section")
         txt.insert("end", "  " + "─"*62 + "\n\n", "border")
-        protos = ["SSH","HTTP/S","TLS 1.0–1.3","FTP","SMTP","IMAP","POP3",
+        protos = ["SSH","HTTP/S","TLS","FTP","SMTP","IMAP","POP3",
                   "MySQL","Redis","MQTT","VNC","Telnet","SMB/SMB2","RDP",
                   "MongoDB","SOCKS5","DNS","LDAP","OpenVPN","PostgreSQL"]
         for i in range(0, len(protos), 4):
@@ -321,10 +320,11 @@ class HelpWindow(tk.Toplevel):
         ("  "+"─"*62+"\n","border"),
         ("\n","val"),
         ("  TXT  ","key"),("  Plain-text event log with timestamps and metadata.\n","val"),
-        ("  JSON ","key"),("  Full structured session data + packet metadata.\n","val"),
+        ("  JSON ","key"),("  Full structured session data.\n","val"),
         ("           ","dim"),('  Includes "meta" block: tool, version, platform, ts.\n',"dim"),
         ("  CSV  ","key"),("  Spreadsheet-friendly session summary table.\n","val"),
-        ("  HEX  ","key"),("  Raw hex dump of all captured payloads (addr│hex│ASCII).\n\n","val"),
+        ("  HEX  ","key"),("  Raw hex dump of all captured payloads (addr│hex│ASCII).\n","val"),
+        ("  HTML ","key"),("  Self-contained report page of all sessions.\n\n","val"),
         ("  AUTO-SAVE\n","section"),
         ("  "+"─"*62+"\n","border"),
         ("\n","val"),

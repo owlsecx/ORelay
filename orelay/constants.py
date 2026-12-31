@@ -48,7 +48,7 @@ FONT_HERO    = (_MONO, 22, "bold")
 
 # ─── METADATA ─────────────────────────────────────────────────────────────────
 TOOL_NAME = "ORelay"
-VERSION   = "v1.0"
+VERSION   = "v2.0.0"
 DEV       = "khaled.s.haddad"
 SITE      = "owlsec.org"
 YEAR      = "2026"
@@ -83,12 +83,8 @@ PROTOCOL_SIGS: List[Tuple[bytes, str, str]] = [
     (b"OPTIONS ",       "HTTP",    CY),
     (b"PATCH ",         "HTTP",    CY),
     (b"CONNECT ",       "HTTP",    CY),
-    # TLS / SSL
-    (b"\x16\x03\x00",  "TLS 1.0", YL),
-    (b"\x16\x03\x01",  "TLS 1.0", YL),
-    (b"\x16\x03\x02",  "TLS 1.1", YL),
-    (b"\x16\x03\x03",  "TLS 1.2", YL),
-    (b"\x16\x03\x04",  "TLS 1.3", YL),
+    # TLS / SSL (the record version does not tell the version in use)
+    (b"\x16\x03",      "TLS",     YL),
     (b"\x15\x03",      "TLS",     YL),
     (b"\x14\x03",      "TLS",     YL),
     # FTP
@@ -161,5 +157,6 @@ PORT_PROTO: Dict[int, Tuple[str, str]] = {
 MAX_LOG_LINES   = 20_000
 MAX_LOG_TRIM    = 10_000
 HEX_MAX_BYTES   = 65536
+HALF_CLOSED_WAIT = 60       # seconds
 DEFAULT_BUF     = 65536
 DEFAULT_TIMEOUT = 10

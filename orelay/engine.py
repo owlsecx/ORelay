@@ -1,5 +1,6 @@
 
 
+from .constants import HALF_CLOSED_WAIT
 from .deps import Dict, List, Optional, Tuple, queue, re, select, socket, threading, time
 from .constants import DEFAULT_BUF, DEFAULT_TIMEOUT, HEX_MAX_BYTES
 from .session import Session, _fmt_bytes
@@ -28,6 +29,7 @@ class TokenBucket:
                 sleep_t = (nbytes - self._tokens) / self._rate
                 time.sleep(sleep_t)
                 self._tokens = 0
+                self._last   = time.monotonic()   # the pause is already paid for
             else:
                 self._tokens -= nbytes
 
@@ -50,8 +52,7 @@ class BridgeEngine:
         self._regex_obj: Optional[re.Pattern] = None
         self.buf_size        = DEFAULT_BUF
         self.conn_timeout    = DEFAULT_TIMEOUT
-        self.auto_reconnect  = False
-        self._active_threads: List[threading.Thread] = []
+        self._run            = None      # changes with every start
 
     # ── events ───────────────────────────────────────────────────────────────
     def _emit(self, etype: str, **kw):
@@ -86,12 +87,22 @@ class BridgeEngine:
             return
         self.running  = True
         self._paused  = False
+        self._run     = run = object()
         t = threading.Thread(
             target=self._serve,
-            args=(local_port, remote_host, remote_port, bind_addr,
+            args=(run, local_port, remote_host, remote_port, bind_addr,
                   multi_client, hex_dump, proto_detect, use_ipv6),
             daemon=True, name="ORelay-Serve")
         t.start()
+
+    def _is_on(self, run) -> bool:
+        return self.running and self._run is run
+
+    def _finished(self, run):
+        """A single-client bridge ends with its client."""
+        if self._is_on(run):
+            self.running = False
+            self._emit("status", state="stopped")
 
     def stop(self):
         self.running = False
@@ -113,7 +124,7 @@ class BridgeEngine:
                    port=getattr(self, "_bound_port", 0))
 
     # ── server loop ──────────────────────────────────────────────────────────
-    def _serve(self, local_port, remote_host, remote_port, bind_addr,
+    def _serve(self, run, local_port, remote_host, remote_port, bind_addr,
                multi_client, hex_dump, proto_detect, use_ipv6):
         family = socket.AF_INET6 if use_ipv6 else socket.AF_INET
         try:
@@ -144,7 +155,7 @@ class BridgeEngine:
             self.running = False
             return
 
-        while self.running:
+        while self._is_on(run):
             # pause gate
             if self._paused:
                 time.sleep(0.1)
@@ -161,11 +172,12 @@ class BridgeEngine:
                        tag="ok")
 
             # connect to remote
-            remote_sock = self._connect_remote(remote_host, remote_port,
-                                               use_ipv6, family)
+            remote_sock = self._connect_remote(remote_host, remote_port)
             if remote_sock is None:
                 client_sock.close()
                 if not multi_client:
+                    srv.close()
+                    self._finished(run)
                     break
                 continue
 
@@ -185,13 +197,10 @@ class BridgeEngine:
 
             t = threading.Thread(
                 target=self._relay,
-                args=(client_sock, remote_sock, sess,
-                      hex_dump, proto_detect,
-                      remote_host, remote_port, use_ipv6, family),
+                args=(run, client_sock, remote_sock, sess,
+                      hex_dump, proto_detect, multi_client),
                 daemon=True, name=f"ORelay-Sess-{sid}")
             t.start()
-            with self._lock:
-                self._active_threads.append(t)
 
             if not multi_client:
                 break
@@ -202,11 +211,9 @@ class BridgeEngine:
             pass
 
     # ── connect remote ───────────────────────────────────────────────────────
-    def _connect_remote(self, host, port, use_ipv6, family) -> Optional[socket.socket]:
-        try:
-            rmt = socket.socket(family, socket.SOCK_STREAM)
-            rmt.settimeout(self.conn_timeout)
-            rmt.connect((host, port))
+    def _connect_remote(self, host, port) -> Optional[socket.socket]:
+        try:                        # IPv4 or IPv6, whatever the target has
+            rmt = socket.create_connection((host, port), self.conn_timeout)
             rmt.settimeout(None)
             return rmt
         except Exception as e:
@@ -214,15 +221,18 @@ class BridgeEngine:
             return None
 
     # ── relay loop ───────────────────────────────────────────────────────────
-    def _relay(self, client_sock: socket.socket, remote_sock: socket.socket,
+    def _relay(self, run, client_sock: socket.socket, remote_sock: socket.socket,
                sess: Session, hex_dump: bool, proto_detect: bool,
-               remote_host: str, remote_port: int,
-               use_ipv6: bool, family: int):
+               multi_client: bool):
         bucket = TokenBucket(self.throttle_bps)
         socks  = [client_sock, remote_sock]
+        # with a limit, take at most half a second of data at once
+        last   = time.monotonic()
+        chunk  = (max(1, min(self.buf_size, self.throttle_bps // 2))
+                  if self.throttle_bps else self.buf_size)
 
         try:
-            while self.running and sess.active:
+            while self._is_on(run) and sess.active:
                 # pause gate
                 if self._paused:
                     time.sleep(0.05)
@@ -231,6 +241,12 @@ class BridgeEngine:
                 try:
                     readable, _, exceptional = select.select(socks, [], socks, 1.0)
                 except Exception:
+                    break
+
+                # one side is done and the other has gone silent
+                if readable:
+                    last = time.monotonic()
+                elif len(socks) == 1 and time.monotonic() - last > HALF_CLOSED_WAIT:
                     break
 
                 # exception on a socket
@@ -242,16 +258,26 @@ class BridgeEngine:
                     if not sess.active:
                         break
                     try:
-                        data = s.recv(self.buf_size)
+                        data = s.recv(chunk)
                     except Exception:
-                        data = b""
-
-                    if not data:
-                        # graceful EOF — signal close
                         sess.active = False
                         break
 
                     is_client = (s is client_sock)
+                    if not data:
+                        # this side has finished sending: pass that on and
+                        # keep relaying until the other side is done too
+                        socks.remove(s)
+                        if not socks:
+                            sess.active = False
+                            break
+                        try:
+                            (remote_sock if is_client else client_sock).shutdown(socket.SHUT_WR)
+                        except OSError:
+                            sess.active = False
+                            break
+                        continue
+
                     direction  = "→ remote" if is_client else "← client"
                     tag_dir    = "out"      if is_client else "in"
                     dest       = remote_sock if is_client else client_sock
@@ -356,6 +382,8 @@ class BridgeEngine:
                             f"{_fmt_bytes(sess.bytes_out)} ↑  "
                             f"{sess.duration():.1f}s  {sess.protocol}]"),
                        tag="dim")
+            if not multi_client:
+                self._finished(run)
 
     # ── data access ──────────────────────────────────────────────────────────
     def get_sessions(self) -> List[Dict]:

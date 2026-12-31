@@ -1,5 +1,7 @@
 
 
+from .deps import re
+from collections import deque
 from .deps import Dict, List, Optional, datetime, threading, time
 from .constants import DM, PORT_PROTO, PROTOCOL_SIGS
 
@@ -20,39 +22,46 @@ class Session:
         self.bytes_out     = 0
         self.peak_in_bps   = 0.0
         self.peak_out_bps  = 0.0
-        self.cur_in_bps    = 0.0
-        self.cur_out_bps   = 0.0
-        self._last_in_ts   = time.time()
-        self._last_out_ts  = time.time()
+        self._recent       = {"in": deque(), "out": deque()}   # (time, bytes)
+        self._recent_sum   = {"in": 0, "out": 0}
         self.packets: List[Dict] = []
         self.protocol      = "UNKNOWN"
         self.proto_color   = DM
         self.active        = True
         self.paused        = False
         self._lock         = threading.Lock()
+        self._speed_lock   = threading.Lock()
         # per-direction first-packet flag for protocol detection
         self._first_client = True
         self._first_server = True
 
     # ── speed ────────────────────────────────────────────────────────────────
     def update_speed(self, nbytes: int, direction: str):
-        now = time.time()
+        with self._speed_lock:
+            self._recent[direction].append((time.monotonic(), nbytes))
+            self._recent_sum[direction] += nbytes
+        bps = self.speed(direction)
         if direction == "in":
-            dt = now - self._last_in_ts
-            if dt > 0:
-                bps = nbytes / dt
-                self.cur_in_bps = bps
-                if bps > self.peak_in_bps:
-                    self.peak_in_bps = bps
-            self._last_in_ts = now
+            self.peak_in_bps  = max(self.peak_in_bps, bps)
         else:
-            dt = now - self._last_out_ts
-            if dt > 0:
-                bps = nbytes / dt
-                self.cur_out_bps = bps
-                if bps > self.peak_out_bps:
-                    self.peak_out_bps = bps
-            self._last_out_ts = now
+            self.peak_out_bps = max(self.peak_out_bps, bps)
+
+    def speed(self, direction: str) -> float:
+        """Bytes relayed during the last second."""
+        recent = self._recent[direction]
+        with self._speed_lock:
+            limit = time.monotonic() - 1.0
+            while recent and recent[0][0] < limit:
+                self._recent_sum[direction] -= recent.popleft()[1]
+            return float(self._recent_sum[direction])
+
+    @property
+    def cur_in_bps(self) -> float:
+        return self.speed("in")
+
+    @property
+    def cur_out_bps(self) -> float:
+        return self.speed("out")
 
     # ── protocol detection ───────────────────────────────────────────────────
     def detect_protocol(self, data: bytes, is_client: bool) -> bool:
@@ -62,6 +71,9 @@ class Session:
         # Signature-based
         for sig, name, color in PROTOCOL_SIGS:
             if data.startswith(sig):
+                if name == "FTP" and (b"SMTP" in data[:200]
+                                      or PORT_PROTO.get(self.remote_port, ("",))[0] == "SMTP"):
+                    name, color = "SMTP", PORT_PROTO[25][1]   # both greet with 220
                 self.protocol    = name
                 self.proto_color = color
                 return True
@@ -121,6 +133,18 @@ class Session:
 
 
 # ─── helpers ──────────────────────────────────────────────────────────────────
+_UNITS = {"B": 1, "KB": 1024, "MB": 1_048_576, "GB": 1_073_741_824}
+
+def _sort_key(text: str) -> tuple:
+    """Order of a table cell: numbers, sizes and speeds, then words."""
+    num = re.fullmatch(r"([\d.]+)(?: (B|KB|MB|GB)(?:/s)?)?", text)
+    if num:
+        try:
+            return (0, float(num[1]) * _UNITS.get(num[2], 1), "")
+        except ValueError:
+            pass
+    return (1, 0.0, text)
+
 def _fmt_bps(bps: float) -> str:
     if bps >= 1_048_576:
         return f"{bps/1_048_576:.2f} MB/s"

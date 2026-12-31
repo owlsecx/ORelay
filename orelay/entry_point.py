@@ -1,5 +1,8 @@
 
 
+from .deps import sys, tk
+from .constants import DEV, SITE, TOOL_NAME, VERSION
+import argparse
 from .engine import TokenBucket, tcp_ping
 from .gui import ORelayGUI
 from .session import Session, _fmt_bps, _fmt_bytes
@@ -35,7 +38,7 @@ def run_self_test() -> int:
     # protocol detection by signature
     sess = Session(1, ("127.0.0.1", 0), ("127.0.0.1", 80), remote_port=80)
     sess.detect_protocol(b"GET / HTTP/1.1\r\n", is_client=True)
-    check("Protocol detect HTTP", sess.protocol in ("HTTP", "UNKNOWN") )
+    check("Protocol detect HTTP", sess.protocol == "HTTP")
 
     # tcp_ping to a very likely-closed local port returns quickly (no hang)
     reachable, _ = tcp_ping("127.0.0.1", 1, timeout=1.0)
@@ -55,10 +58,15 @@ def main():
 
 
 def main_guard():
-    import sys as _sys
-    if "--version" in _sys.argv[1:]:
-        print("ORelay v1.0")
-        _sys.exit(0)
-    if "--self-test" in _sys.argv[1:]:
-        _sys.exit(run_self_test())
-    main()
+    ap = argparse.ArgumentParser(
+        prog=TOOL_NAME, description="TCP socket bridge and relay with a desktop window.",
+        epilog=f"{DEV} · {SITE}")
+    ap.add_argument("--version", action="version", version=f"{TOOL_NAME} {VERSION}")
+    ap.add_argument("--self-test", action="store_true",
+                    help="offline self-test, needs no display")
+    if ap.parse_args().self_test:
+        sys.exit(run_self_test())
+    try:
+        main()
+    except tk.TclError as e:
+        sys.exit(f"{TOOL_NAME}: cannot open a window: {e}")

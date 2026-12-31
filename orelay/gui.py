@@ -1,5 +1,7 @@
 
 
+from .report import sessions_page
+from .session import _sort_key
 from .deps import Dict, List, Path, csv, datetime, filedialog, json, messagebox, os, platform, queue, re, scrolledtext, sys, threading, time, tk, ttk
 from .constants import ASCII_OWL, BANNER, BG, BL, BORDER, CODENAME, CY, DEFAULT_BUF, DEFAULT_TIMEOUT, DEV, DM, FONT_BOLD, FONT_LABEL, FONT_LARGE, FONT_MONO, FONT_MONO_S, FONT_MONO_XS, FONT_SMALL, GR, HEX_MAX_BYTES, LIME, MAX_LOG_LINES, MAX_LOG_TRIM, MG, OR, PK, PURPLE, RD, ROSE, SB, SB2, SITE, SKY, TEAL, TOOL_NAME, VERSION, WH, YEAR, YL
 from .dialogs import HelpWindow, OutputDirDialog, SessionDetailDialog
@@ -45,6 +47,10 @@ class ORelayGUI(tk.Tk):
     # ─────────────────────────────────────────────────────────────────────────
     #  KEYBOARD SHORTCUTS
     # ─────────────────────────────────────────────────────────────────────────
+    def report_callback_exception(self, exc, val, tb):
+        """An error of an action (a file that cannot be written) is shown."""
+        self._write_log(f"Error: {val}", "err")
+
     def _bind_shortcuts(self):
         self.bind("<Control-s>", lambda e: self._export_txt())
         self.bind("<Control-e>", lambda e: self._export_json())
@@ -287,6 +293,7 @@ class ORelayGUI(tk.Tk):
             ("💾  Export JSON",  DM,  self._export_json),
             ("💾  Export CSV",   DM,  self._export_csv),
             ("💾  Export HEX",   DM,  self._export_hex),
+            ("💾  Export HTML",  DM,  self._export_html),
             ("📋  Copy Log",     DM,  self._copy_log),
             ("🗑   Clear Log",   OR,  self._clear_log),
         ]
@@ -587,7 +594,7 @@ class ORelayGUI(tk.Tk):
             (CY,     "Live hex dump + ASCII inspector"),
             (CY,     "Per-session byte counters + live BPS"),
             (MG,     "Protocol auto-detection (20+ signatures)"),
-            (YL,     "Session log export  (TXT / JSON / CSV / HEX)"),
+            (YL,     "Session log export  (TXT / JSON / CSV / HEX / HTML)"),
             (YL,     "Custom output directory picker with presets"),
             (OR,     "Token-bucket bandwidth throttle limiter"),
             (PURPLE, "Regex traffic filter"),
@@ -752,15 +759,13 @@ class ORelayGUI(tk.Tk):
                         self._paused = False
 
                 elif et == "packet":
-                    if ev.get("filtered") and not self._v_show_filtered.get():
-                        self._stats["filtered"] += 1
-                        self._update_stats()
-                        continue
-
-                    self._stats["packets"]   += 1
-                    self._stats["bytes_in"]   = ev["bytes_in"]
-                    self._stats["bytes_out"]  = ev["bytes_out"]
+                    way = "bytes_out" if ev.get("tag") == "out" else "bytes_in"
+                    self._stats["packets"]  += 1
+                    self._stats[way]        += ev["length"]
+                    self._stats["filtered"] += bool(ev.get("filtered"))
                     self._update_stats()
+                    if ev.get("filtered") and not self._v_show_filtered.get():
+                        continue
 
                     tag = ev.get("tag","")
                     arr = "↑" if tag == "out" else "↓"
@@ -908,7 +913,6 @@ class ORelayGUI(tk.Tk):
             self._engine.stop()
             time.sleep(0.1)
 
-        self._engine = BridgeEngine(self._eq)
         self._engine.set_throttle(throttle)
         self._engine.set_filter(flt)
         self._engine.set_buf_size(buf_size)
@@ -956,12 +960,16 @@ class ORelayGUI(tk.Tk):
         if not rh:
             messagebox.showwarning("ORelay", "Enter a remote host first.")
             return
+        try:
+            wait = max(0.5, float(self._v_conn_timeout.get() or 3))
+        except ValueError:
+            wait = float(DEFAULT_TIMEOUT)
         self._ping_result.config(text="pinging…", fg=DM)
         self.update_idletasks()
 
         def _do():
             ok, ms = tcp_ping(rh, rp,
-                              timeout=float(self._v_conn_timeout.get() or 3))
+                              timeout=wait)
             def _upd():
                 if ok:
                     self._ping_result.config(
@@ -1091,6 +1099,22 @@ class ORelayGUI(tk.Tk):
             writer.writerows(sessions)
         self._write_log(f"Sessions exported (CSV) → {fn}", "ok")
 
+    def _export_html(self):
+        sessions = self._engine.get_sessions()
+        if not sessions:
+            self._write_log("No session data to export.", "warn")
+            return
+        fn = filedialog.asksaveasfilename(
+            defaultextension=".html",
+            filetypes=[("HTML report","*.html"),("All files","*.*")],
+            initialfile=os.path.basename(self._make_filename("html")),
+            initialdir=self._output_dir)
+        if not fn:
+            return
+        with open(fn, "w", encoding="utf-8") as f:
+            f.write(sessions_page(sessions))
+        self._write_log(f"Report exported (HTML) → {fn}", "ok")
+
     def _export_hex(self):
         default = self._make_filename("hex")
         fn = filedialog.asksaveasfilename(
@@ -1162,15 +1186,12 @@ class ORelayGUI(tk.Tk):
             SessionDetailDialog(self, sess)
 
     def _sort_sessions(self, col: str):
-        items = [(self._sess_tree.set(k, col), k)
+        items = [(_sort_key(self._sess_tree.set(k, col)), k)
                  for k in self._sess_tree.get_children("")]
         rev = (self._sess_sort_col == col and not self._sess_sort_rev)
         self._sess_sort_col = col
         self._sess_sort_rev = rev
-        try:
-            items.sort(key=lambda x: float(x[0].replace(",","")), reverse=rev)
-        except Exception:
-            items.sort(key=lambda x: x[0], reverse=rev)
+        items.sort(key=lambda x: x[0], reverse=rev)
         for idx, (_, k) in enumerate(items):
             self._sess_tree.move(k, "", idx)
 

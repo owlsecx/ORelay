@@ -15,7 +15,7 @@
 # ║              packet capture, protocol analysis                              ║
 # ║   Developer: khaled.s.haddad                                                ║
 # ║   Website  : owlsec.org                                                     ║
-# ║   Version  : v1.0                                                           ║
+# ║   Version  : v2.0.0                                                         ║
 # ║   Codename : NIGHTWATCH                                                     ║
 # ║   Year     : 2026                                                           ║
 # ║                                                                              ║
@@ -26,7 +26,7 @@
 # ║              Live packet hex dump + ASCII inspector                        ║
 # ║              Per-session byte counters + live BPS meter                   ║
 # ║              Auto-save session logs on close                               ║
-# ║              Session log export (TXT / JSON / PCAP-lite / CSV)            ║
+# ║              Session log export (TXT / JSON / CSV / HEX / HTML)            ║
 # ║              Custom output directory picker with presets                   ║
 # ║              Connection history timeline                                   ║
 # ║              Regex traffic filter & keyword search                        ║
@@ -34,7 +34,6 @@
 # ║              Configurable recv buffer & connection timeout                ║
 # ║              Protocol detection (HTTP, SSH, TLS, FTP, MySQL, Redis…)     ║
 # ║              Pause / Resume relay per session                             ║
-# ║              Auto-reconnect on remote drop                                ║
 # ║              Session detail popup on double-click                        ║
 # ║              Ping / reachability test before bridging                    ║
 # ║              Live BPS indicator in status bar                            ║
