@@ -75,5 +75,7 @@ def main_guard():
         sys.exit(run_self_test())
     try:
         main()
-    except tkinter.TclError as e:
-        sys.exit(f"{TOOL_NAME}: cannot open a window: {e}")
+    except Exception as e:
+        if type(e).__name__ == "TclError":
+            sys.exit(f"{TOOL_NAME}: cannot open a window: {e}")
+        raise
