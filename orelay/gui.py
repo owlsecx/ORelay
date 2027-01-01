@@ -1,3 +1,4 @@
+from __future__ import annotations
 
 
 from .report import sessions_page

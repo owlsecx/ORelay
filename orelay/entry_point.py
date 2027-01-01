@@ -4,7 +4,6 @@ from .deps import sys, tk
 from .constants import DEV, SITE, TOOL_NAME, VERSION
 import argparse
 from .engine import TokenBucket, tcp_ping
-from .gui import ORelayGUI
 from .session import Session, _fmt_bps, _fmt_bytes
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -52,7 +51,15 @@ def run_self_test() -> int:
     return 1
 
 def main():
-    app = ORelayGUI()
+    try:
+        import tkinter
+        from .gui import ORelayGUI
+    except ImportError as e:
+        raise SystemExit(f'ORelay: cannot open the window, tkinter/X11 libraries are required ({e})')
+    try:
+        app = ORelayGUI()
+    except tkinter.TclError as e:
+        raise SystemExit(f'ORelay: cannot open the window, a desktop session is required ({e})')
     app.protocol("WM_DELETE_WINDOW", app.on_close)
     app.mainloop()
 
@@ -68,5 +75,5 @@ def main_guard():
         sys.exit(run_self_test())
     try:
         main()
-    except tk.TclError as e:
+    except tkinter.TclError as e:
         sys.exit(f"{TOOL_NAME}: cannot open a window: {e}")
